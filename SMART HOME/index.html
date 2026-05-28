@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Antigravity Smart Home Dashboard</title>
+    
+    <!-- External Libraries -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    
+    <!-- Tailwind Configuration -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        slate: {
+                            850: '#151f32',
+                            900: '#0f172a',
+                        },
+                        neon: {
+                            blue: '#00f3ff',
+                            green: '#00ff66',
+                            red: '#ff003c',
+                            orange: '#ff6a00'
+                        }
+                    },
+                    animation: {
+                        'pulse-fast': 'pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'flash-red': 'flashRed 1s infinite',
+                        'ping-slow': 'ping 2s cubic-bezier(0, 0, 0.2, 1) infinite',
+                    },
+                    keyframes: {
+                        flashRed: {
+                            '0%, 100%': { backgroundColor: 'rgba(255, 0, 60, 0.1)', borderColor: 'rgba(255, 0, 60, 0.5)' },
+                            '50%': { backgroundColor: 'rgba(255, 0, 60, 0.4)', borderColor: 'rgba(255, 0, 60, 0.9)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <!-- Custom Styles (Glassmorphism & Typography) -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=Orbitron:wght@500;700;900&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(circle at top, #1e293b 0%, #020617 100%);
+            background-attachment: fixed;
+            min-height: 100vh;
+            color: #e2e8f0;
+            overflow-x: hidden;
+        }
+        
+        .heading-font {
+            font-family: 'Orbitron', sans-serif;
+        }
+        
+        /* Premium Glass Panel */
+        .glass-panel {
+            background: rgba(30, 41, 59, 0.45);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
+        }
+        
+        /* Hazard Panel Animation State */
+        .glass-panel-hazard {
+            background: rgba(255, 0, 60, 0.05);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 0, 60, 0.2);
+            box-shadow: 0 8px 32px 0 rgba(255, 0, 60, 0.1);
+            transition: all 0.3s ease;
+        }
+        
+        /* Neon Typography Glows */
+        .text-glow-blue { text-shadow: 0 0 12px rgba(0, 243, 255, 0.7); }
+        .text-glow-green { text-shadow: 0 0 12px rgba(0, 255, 102, 0.7); }
+        .text-glow-red { text-shadow: 0 0 12px rgba(255, 0, 60, 0.7); }
+        
+        /* Scrollbar aesthetics */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(0,0,0,0.1); }
+        ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.4); }
+
+        /* Custom Toggle Switch for LED */
+        .toggle-checkbox:checked {
+            right: 0;
+            border-color: #00ff66;
+        }
+        .toggle-checkbox:checked + .toggle-label {
+            background-color: #00ff66;
+            box-shadow: 0 0 15px rgba(0, 255, 102, 0.5);
+        }
+        
+        /* Data transitions */
+        .value-transition {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+    </style>
+</head>
+<body class="p-4 md:p-6 lg:p-8 antialiased">
+    
+    <!-- 1. Header & System Health -->
+    <header class="flex flex-col md:flex-row justify-between items-center mb-8 glass-panel p-4 md:p-6 rounded-2xl gap-4">
+        <!-- Logo/Title -->
+        <div class="flex items-center gap-4">
+            <div class="w-14 h-14 rounded-full bg-neon-blue/10 flex items-center justify-center border border-neon-blue/40 shadow-[0_0_20px_rgba(0,243,255,0.2)]">
+                <i class="fa-solid fa-microchip text-neon-blue text-3xl"></i>
+            </div>
+            <div>
+                <h1 class="heading-font text-2xl md:text-3xl font-black tracking-wider text-white text-glow-blue">NEXUS <span class="text-slate-500 font-bold">CORE</span></h1>
+                <p class="text-xs md:text-sm text-neon-blue/70 uppercase tracking-[0.2em] font-semibold">ESP32 Telemetry Command</p>
+            </div>
+        </div>
+        
+        <!-- Health Indicators & Actions -->
+        <div class="flex items-center gap-4 bg-slate-900/50 p-3 rounded-xl border border-slate-700/50">
+            <div class="flex flex-col items-end hidden lg:flex">
+                <span class="text-[10px] text-slate-400 uppercase tracking-wider font-semibold">Uptime</span>
+                <span id="sys-uptime" class="font-mono text-neon-blue font-bold text-lg value-transition">00:00:00</span>
+            </div>
+            <div class="w-px h-8 bg-slate-700 hidden lg:block"></div>
+            <div class="flex flex-col items-end">
+                <span class="text-[10px] text-slate-400 uppercase tracking-wider font-semibold">Battery</span>
+                <div class="flex items-center gap-2">
+                    <span id="sys-battery" class="font-mono text-white font-bold text-lg value-transition">--%</span>
+                    <i id="battery-icon" class="fa-solid fa-battery-half text-neon-green"></i>
+                </div>
+            </div>
+            <div class="w-px h-8 bg-slate-700"></div>
+            <div class="flex flex-col items-end hidden sm:flex">
+                <span class="text-[10px] text-slate-400 uppercase tracking-wider font-semibold">Latency</span>
+                <div class="flex items-center gap-2">
+                    <span id="sys-latency" class="font-mono text-white font-bold text-lg value-transition">-- ms</span>
+                    <i class="fa-solid fa-wifi text-neon-green"></i>
+                </div>
+            </div>
+            <div class="w-px h-8 bg-slate-700 hidden sm:block"></div>
+            <div class="flex flex-col items-center justify-center">
+                <span class="text-[10px] text-slate-400 uppercase tracking-wider font-semibold mb-1">Status</span>
+                <div class="flex items-center gap-2 px-3 py-1 bg-neon-green/10 border border-neon-green/30 rounded-full">
+                    <div class="w-2 h-2 rounded-full bg-neon-green animate-pulse-fast shadow-[0_0_8px_#00ff66]"></div>
+                    <span class="text-[10px] font-bold text-neon-green uppercase tracking-wider">Live</span>
+                </div>
+            </div>
+            <div class="w-px h-8 bg-slate-700"></div>
+            <button id="fullscreen-btn" class="w-10 h-10 flex items-center justify-center rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-300 transition-colors" title="Fullscreen Command Center">
+                <i class="fa-solid fa-expand"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- 2. Main Dashboard Grid -->
+    <main class="grid grid-cols-1 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+        
+        <!-- A. Climate Widget (DHT11) -->
+        <section class="glass-panel rounded-2xl p-6 lg:col-span-2 flex flex-col relative overflow-hidden group">
+            <div class="absolute -right-4 -top-4 p-4 opacity-5 pointer-events-none group-hover:opacity-10 transition-opacity duration-500 transform group-hover:scale-110">
+                <i class="fa-solid fa-temperature-half text-9xl text-white"></i>
+            </div>
+            <h2 class="heading-font text-lg font-bold mb-6 flex items-center gap-3 text-white uppercase tracking-wide">
+                <div class="w-8 h-8 rounded bg-neon-blue/20 flex items-center justify-center border border-neon-blue/50">
+                    <i class="fa-solid fa-cloud text-neon-blue"></i>
+                </div>
+                Climate Telemetry
+            </h2>
+            
+            <div class="flex flex-col sm:flex-row gap-6 mb-6">
+                <!-- Temperature Gauge -->
+                <div class="flex-1 flex flex-col items-center justify-center bg-slate-900/40 rounded-xl p-4 border border-slate-700/50">
+                    <div class="relative w-36 h-36">
+                        <canvas id="tempGauge"></canvas>
+                        <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none mt-4">
+                            <div class="flex items-start">
+                                <span id="val-temp" class="text-3xl font-bold font-mono text-white value-transition">--.-</span>
+                                <span class="text-sm font-bold text-neon-orange ml-1">°C</span>
+                            </div>
+                        </div>
+                    </div>
+                    <span class="mt-4 text-xs font-bold uppercase tracking-[0.2em] text-slate-400">Temperature</span>
+                </div>
+                
+                <!-- Humidity Gauge -->
+                <div class="flex-1 flex flex-col items-center justify-center bg-slate-900/40 rounded-xl p-4 border border-slate-700/50">
+                    <div class="relative w-36 h-36">
+                        <canvas id="humGauge"></canvas>
+                        <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none mt-4">
+                            <div class="flex items-start">
+                                <span id="val-hum" class="text-3xl font-bold font-mono text-white value-transition">--</span>
+                                <span class="text-sm font-bold text-neon-blue ml-1">%</span>
+                            </div>
+                        </div>
+                    </div>
+                    <span class="mt-4 text-xs font-bold uppercase tracking-[0.2em] text-slate-400">Humidity</span>
+                </div>
+            </div>
+            
+            <!-- Historical Trend Chart -->
+            <div class="flex-1 w-full bg-slate-900/60 rounded-xl p-4 border border-slate-700/50">
+                <div class="flex justify-between items-center mb-2">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Historical Trend</span>
+                </div>
+                <div class="relative w-full h-32">
+                    <canvas id="tempHistoryChart"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <!-- B. Security & Intrusion Tracker (PIR & Ultrasonic) -->
+        <section class="glass-panel rounded-2xl p-6 flex flex-col">
+            <h2 class="heading-font text-lg font-bold mb-6 flex items-center gap-3 text-white uppercase tracking-wide">
+                <div class="w-8 h-8 rounded bg-neon-green/20 flex items-center justify-center border border-neon-green/50">
+                    <i class="fa-solid fa-shield-halved text-neon-green"></i>
+                </div>
+                Security Array
+            </h2>
+            
+            <!-- PIR Motion Badge -->
+            <div class="mb-8 flex-1">
+                <span class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">PIR Motion Status</span>
+                <div id="pir-status-container" class="flex items-center justify-center h-24 rounded-xl bg-neon-green/10 border border-neon-green/30 transition-all duration-300">
+                    <div class="flex flex-col items-center gap-2">
+                        <i id="pir-icon" class="fa-solid fa-shield-check text-neon-green text-3xl"></i>
+                        <span id="pir-status" class="font-bold tracking-[0.2em] text-neon-green text-sm">SECURE</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Ultrasonic Proximity Indicator -->
+            <div class="bg-slate-900/50 p-4 rounded-xl border border-slate-700/50">
+                <div class="flex justify-between items-end mb-3">
+                    <span class="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-2">
+                        <i class="fa-solid fa-satellite-dish text-slate-500"></i> Proximity
+                    </span>
+                    <span id="val-dist" class="font-mono font-bold text-white text-lg value-transition">-- cm</span>
+                </div>
+                <div class="h-3 w-full bg-slate-800 rounded-full overflow-hidden border border-slate-700 shadow-inner">
+                    <div id="dist-bar" class="h-full bg-gradient-to-r from-neon-blue to-neon-green transition-all duration-500 ease-out" style="width: 0%"></div>
+                </div>
+                <div class="flex justify-between text-[10px] text-slate-500 mt-2 font-mono font-bold">
+                    <span>0cm (DANGER)</span>
+                    <span>200cm (CLEAR)</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- C. Environmental Hazard Module (Gas Sensor) -->
+        <section id="hazard-card" class="glass-panel-hazard rounded-2xl p-6 flex flex-col relative overflow-hidden group">
+            <!-- Warning strip background -->
+            <div class="absolute top-0 left-0 w-full h-1.5 bg-[repeating-linear-gradient(45deg,transparent,transparent_10px,#ff003c_10px,#ff003c_20px)] opacity-50 z-0"></div>
+            
+            <h2 class="heading-font text-lg font-bold mb-6 flex items-center gap-3 text-white uppercase tracking-wide relative z-10">
+                <div class="w-8 h-8 rounded bg-neon-orange/20 flex items-center justify-center border border-neon-orange/50">
+                    <i class="fa-solid fa-triangle-exclamation text-neon-orange"></i>
+                </div>
+                Hazard Module
+            </h2>
+
+            <div class="flex-1 flex flex-col items-center justify-center mb-6 relative z-10">
+                <!-- Liquid Fill Gauge Simulation -->
+                <div class="relative w-40 h-40 rounded-full border-4 border-slate-700 flex items-center justify-center mb-6 shadow-[inset_0_0_20px_rgba(0,0,0,0.5)] bg-slate-900/80 overflow-hidden">
+                    <div id="gas-level-fill" class="absolute bottom-0 w-full bg-neon-orange/40 transition-all duration-[800ms] ease-in-out" style="height: 0%;">
+                        <!-- Wave effect hack -->
+                        <div class="absolute top-0 left-0 w-[200%] h-4 bg-white/10 -translate-x-1/4 rounded-[100%] -translate-y-1/2 blur-[2px]"></div>
+                    </div>
+                    <div class="z-10 flex flex-col items-center text-center">
+                        <span id="val-gas" class="text-4xl font-black font-mono text-white value-transition text-glow-red">---</span>
+                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">PPM (Gas)</span>
+                    </div>
+                </div>
+                
+                <div id="gas-alert-banner" class="w-full py-3 px-4 rounded-lg bg-slate-800/80 border border-slate-600 text-center transition-all duration-300">
+                    <span id="gas-alert-text" class="text-sm font-bold text-slate-300 tracking-[0.15em] uppercase">Initializing...</span>
+                </div>
+            </div>
+            
+            <!-- Threshold Bar -->
+            <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden relative z-10 border border-slate-700">
+                <div class="h-full bg-slate-600 w-[60%] relative">
+                    <div class="absolute right-0 top-0 w-1.5 h-full bg-neon-red shadow-[0_0_5px_#ff003c]"></div>
+                </div>
+                <div class="text-[10px] font-bold text-slate-400 text-right mt-1.5 uppercase tracking-wide">Crit Threshold: 1000 PPM</div>
+            </div>
+        </section>
+
+        <!-- D. Smart Lighting & Control Panel -->
+        <section class="glass-panel rounded-2xl p-6 flex flex-col lg:col-span-1 xl:col-span-1">
+            <h2 class="heading-font text-lg font-bold mb-6 flex items-center gap-3 text-white uppercase tracking-wide">
+                <div class="w-8 h-8 rounded bg-yellow-400/20 flex items-center justify-center border border-yellow-400/50">
+                    <i class="fa-regular fa-lightbulb text-yellow-400"></i>
+                </div>
+                Environment
+            </h2>
+            
+            <!-- LDR Ambient Light -->
+            <div class="mb-6 bg-slate-900/50 p-4 rounded-xl border border-slate-700/50">
+                <div class="flex justify-between items-center mb-3">
+                    <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Ambient Light</span>
+                    <span id="val-ldr" class="font-mono font-bold text-yellow-400 text-lg value-transition">--%</span>
+                </div>
+                <div class="w-full bg-slate-800 h-2.5 rounded-full overflow-hidden border border-slate-700">
+                    <div id="ldr-bar" class="h-full bg-yellow-400 shadow-[0_0_10px_rgba(250,204,21,0.8)] transition-all duration-[600ms] ease-out" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <!-- Porch LED Toggle -->
+            <div class="mb-auto flex justify-between items-center p-5 bg-slate-900/50 rounded-xl border border-slate-700/50 hover:bg-slate-800/60 transition-colors">
+                <div class="flex items-center gap-3">
+                    <div class="w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center border border-slate-600">
+                        <i id="led-icon" class="fa-solid fa-lightbulb text-slate-500 transition-colors duration-300"></i>
+                    </div>
+                    <span class="text-sm font-bold text-white uppercase tracking-wide">Porch LED</span>
+                </div>
+                
+                <!-- Custom CSS Toggle -->
+                <div class="relative inline-block w-14 mr-2 align-middle select-none transition duration-200 ease-in">
+                    <input type="checkbox" name="toggle" id="led-toggle" class="toggle-checkbox absolute block w-7 h-7 rounded-full bg-white border-4 appearance-none cursor-pointer transition-all duration-300 z-10" style="border-color: #475569; right: 28px; top: -3px;"/>
+                    <label for="led-toggle" class="toggle-label block overflow-hidden h-5.5 rounded-full bg-slate-700 cursor-pointer transition-all duration-300" style="height: 22px;"></label>
+                </div>
+            </div>
+
+            <!-- Manual Buzzer Override & Export -->
+            <div class="mt-8 flex flex-col gap-3">
+                <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider">Controls & Tools</h3>
+                <button id="buzzer-btn" class="w-full py-4 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-bold tracking-widest uppercase transition-all duration-200 shadow-lg active:scale-95 flex justify-center items-center gap-3 group">
+                    <i class="fa-solid fa-bell text-slate-400 group-hover:text-white transition-colors"></i>
+                    <span id="buzzer-text">Trigger Buzzer</span>
+                </button>
+                <button id="export-btn" class="w-full py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-300 font-bold tracking-wider uppercase transition-all duration-200 active:scale-95 flex justify-center items-center gap-3">
+                    <i class="fa-solid fa-download text-neon-blue"></i>
+                    <span>Export Telemetry (CSV)</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- E. Access Control Log (RFID) -->
+        <section class="glass-panel rounded-2xl p-6 lg:col-span-3 xl:col-span-4 flex flex-col">
+            <h2 class="heading-font text-lg font-bold mb-4 flex items-center gap-3 text-white uppercase tracking-wide">
+                <div class="w-8 h-8 rounded bg-neon-blue/20 flex items-center justify-center border border-neon-blue/50">
+                    <i class="fa-solid fa-id-card-clip text-neon-blue"></i>
+                </div>
+                Access Control Registry (RFID)
+            </h2>
+            
+            <div class="overflow-x-auto bg-slate-900/40 rounded-xl border border-slate-700/50 mt-2">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-slate-700 bg-slate-800/50">
+                            <th class="py-4 px-5 text-xs font-bold uppercase tracking-[0.15em] text-slate-400">Timestamp</th>
+                            <th class="py-4 px-5 text-xs font-bold uppercase tracking-[0.15em] text-slate-400">Card UID</th>
+                            <th class="py-4 px-5 text-xs font-bold uppercase tracking-[0.15em] text-slate-400">Access Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="rfid-table-body" class="text-sm font-medium">
+                        <!-- Populated dynamically via JS -->
+                        <tr id="rfid-empty-state">
+                            <td colspan="3" class="py-8 text-center text-slate-500 font-mono text-sm">Awaiting RFID scan events...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 3. Javascript Logic & Data Handling -->
+    <script>
+        /**
+         * ANTIGRAVITY NEXUS - FRONTEND LOGIC
+         * Structure is modular to allow easy replacement of mock data with WebSockets/Fetch.
+         */
+
+        // --- CONFIGURATION ---
+        const CONFIG = {
+            colors: {
+                temp: '#ff6a00',
+                hum: '#00f3ff',
+                bgGauge: 'rgba(30, 41, 59, 0.6)',
+                grid: 'rgba(255, 255, 255, 0.03)'
+            },
+            thresholds: {
+                gasCritical: 1000,
+                proximityDangerCm: 30,
+                proximityWarnCm: 100
+            }
+        };
+        
+        // --- APPLICATION STATE ---
+        let state = {
+            system: { uptimeSecs: 0, buzzerActive: false, ledActive: false },
+            climate: { tempHistory: [], timeHistory: [] }
+        };
+
+        // --- CHART.JS INSTANCES ---
+        let charts = {};
+
+        // --- INITIALIZATION ---
+        function initializeDashboard() {
+            initCharts();
+            
+            // Seed history chart with empty/baseline data for aesthetics
+            for(let i=0; i<15; i++) {
+                state.climate.tempHistory.push(22);
+                let d = new Date();
+                d.setSeconds(d.getSeconds() - (15-i)*5);
+                state.climate.timeHistory.push(formatTimeOnly(d));
+            }
+            charts.tempHistory.update();
+
+            // Setup UI Listeners
+            setupControls();
+
+            // Start Mock Data Stream (Replace with WebSocket connection)
+            startMockDataStream();
+        }
+
+        function initCharts() {
+            // Common Gauge Config
+            const gaugeOpts = {
+                cutout: '82%',
+                circumference: 260,
+                rotation: 230,
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { tooltip: { enabled: false }, legend: { display: false } },
+                animation: { animateRotate: true, duration: 800 }
+            };
+
+            // Temperature Gauge
+            charts.tempGauge = new Chart(document.getElementById('tempGauge').getContext('2d'), {
+                type: 'doughnut',
+                data: { datasets: [{ data: [0, 50], backgroundColor: [CONFIG.colors.temp, CONFIG.colors.bgGauge], borderWidth: 0, borderRadius: 10 }] },
+                options: gaugeOpts
+            });
+
+            // Humidity Gauge
+            charts.humGauge = new Chart(document.getElementById('humGauge').getContext('2d'), {
+                type: 'doughnut',
+                data: { datasets: [{ data: [0, 100], backgroundColor: [CONFIG.colors.hum, CONFIG.colors.bgGauge], borderWidth: 0, borderRadius: 10 }] },
+                options: gaugeOpts
+            });
+
+            // Temperature History Line Chart
+            charts.tempHistory = new Chart(document.getElementById('tempHistoryChart').getContext('2d'), {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Temperature °C',
+                        data: [],
+                        borderColor: CONFIG.colors.temp,
+                        backgroundColor: 'rgba(255, 106, 0, 0.08)',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.4,
+                        pointRadius: 0,
+                        pointHoverRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false }, tooltip: { mode: 'index', intersect: false } },
+                    scales: {
+                        x: { grid: { display: false }, ticks: { color: '#475569', font: { family: 'monospace', size: 10 }, maxTicksLimit: 5 } },
+                        y: { grid: { color: CONFIG.colors.grid }, ticks: { color: '#475569', font: { family: 'monospace', size: 10 } }, min: 15, max: 35 }
+                    },
+                    animation: { duration: 400 }
+                }
+            });
+        }
+
+        // --- DOM UPDATE INTERFACES (Call these when real data arrives) ---
+
+        function updateSystemHealth(uptimeSeconds, latency, batteryLevel) {
+            const hrs = String(Math.floor(uptimeSeconds / 3600)).padStart(2, '0');
+            const mins = String(Math.floor((uptimeSeconds % 3600) / 60)).padStart(2, '0');
+            const secs = String(uptimeSeconds % 60).padStart(2, '0');
+            
+            document.getElementById('sys-uptime').innerText = `${hrs}:${mins}:${secs}`;
+            
+            if (latency !== null) document.getElementById('sys-latency').innerText = `${latency} ms`;
+            if (batteryLevel !== null) {
+                document.getElementById('sys-battery').innerText = `${Math.round(batteryLevel * 100)}%`;
+                const batIcon = document.getElementById('battery-icon');
+                if (batteryLevel > 0.8) batIcon.className = "fa-solid fa-battery-full text-neon-green";
+                else if (batteryLevel > 0.4) batIcon.className = "fa-solid fa-battery-half text-yellow-400";
+                else batIcon.className = "fa-solid fa-battery-empty text-neon-red animate-pulse-fast";
+            }
+        }
+
+        function updateClimateData(temp, hum) {
+            document.getElementById('val-temp').innerText = temp.toFixed(1);
+            document.getElementById('val-hum').innerText = Math.round(hum);
+
+            // Map data to gauges (Temp max scale assumed 50°C, Hum 100%)
+            charts.tempGauge.data.datasets[0].data = [temp, 50 - temp];
+            charts.tempGauge.update();
+            
+            charts.humGauge.data.datasets[0].data = [hum, 100 - hum];
+            charts.humGauge.update();
+
+            // Update Line Chart History
+            state.climate.tempHistory.push(temp);
+            state.climate.timeHistory.push(formatTimeOnly(new Date()));
+            
+            if(state.climate.tempHistory.length > 20) {
+                state.climate.tempHistory.shift();
+                state.climate.timeHistory.shift();
+            }
+
+            charts.tempHistory.data.labels = state.climate.timeHistory;
+            charts.tempHistory.data.datasets[0].data = state.climate.tempHistory;
+            charts.tempHistory.update();
+        }
+
+        function updateSecurityData(motionDetected, distanceCm) {
+            // PIR Motion
+            const pirContainer = document.getElementById('pir-status-container');
+            const pirText = document.getElementById('pir-status');
+            const pirIcon = document.getElementById('pir-icon');
+
+            if(motionDetected) {
+                pirContainer.className = "flex items-center justify-center h-24 rounded-xl bg-neon-red/10 border border-neon-red/50 animate-flash-red transition-all duration-300 shadow-[0_0_20px_rgba(255,0,60,0.2)]";
+                pirText.innerText = "MOTION DETECTED";
+                pirText.className = "font-bold tracking-[0.1em] text-neon-red text-glow-red text-lg";
+                pirIcon.className = "fa-solid fa-person-running text-neon-red text-4xl mb-1";
+            } else {
+                pirContainer.className = "flex items-center justify-center h-24 rounded-xl bg-neon-green/10 border border-neon-green/30 transition-all duration-500";
+                pirText.innerText = "SECURE";
+                pirText.className = "font-bold tracking-[0.2em] text-neon-green text-sm";
+                pirIcon.className = "fa-solid fa-shield-check text-neon-green text-3xl mb-1";
+            }
+
+            // Ultrasonic Proximity
+            document.getElementById('val-dist').innerText = `${Math.round(distanceCm)} cm`;
+            const percent = Math.max(0, Math.min(100, (distanceCm / 200) * 100));
+            const bar = document.getElementById('dist-bar');
+            bar.style.width = `${percent}%`;
+            
+            if(distanceCm < CONFIG.thresholds.proximityDangerCm) {
+                bar.className = "h-full bg-neon-red shadow-[0_0_10px_#ff003c] transition-all duration-300 ease-out";
+            } else if (distanceCm < CONFIG.thresholds.proximityWarnCm) {
+                bar.className = "h-full bg-neon-orange transition-all duration-300 ease-out";
+            } else {
+                bar.className = "h-full bg-gradient-to-r from-neon-blue to-neon-green transition-all duration-300 ease-out";
+            }
+        }
+
+        function updateHazardData(gasLevel) {
+            document.getElementById('val-gas').innerText = Math.round(gasLevel);
+            
+            const card = document.getElementById('hazard-card');
+            const banner = document.getElementById('gas-alert-banner');
+            const bannerText = document.getElementById('gas-alert-text');
+            const fill = document.getElementById('gas-level-fill');
+            
+            // Visual circle fill (max visual height ~90%)
+            const fillPercent = Math.min(90, (gasLevel / CONFIG.thresholds.gasCritical) * 60);
+            fill.style.height = `${fillPercent}%`;
+
+            if(gasLevel > CONFIG.thresholds.gasCritical) {
+                // CRITICAL STATE
+                card.className = "glass-panel-hazard rounded-2xl p-6 flex flex-col relative overflow-hidden group animate-flash-red";
+                banner.className = "w-full py-3 px-4 rounded-lg bg-neon-red border border-red-400 text-center transition-all duration-300 shadow-[0_0_20px_rgba(255,0,60,0.6)]";
+                bannerText.innerText = "CRITICAL ALARM";
+                bannerText.className = "text-sm font-black text-white tracking-[0.2em] uppercase animate-pulse-fast";
+                fill.className = "absolute bottom-0 w-full bg-neon-red/80 transition-all duration-[400ms] ease-in-out";
+            } else {
+                // NORMAL STATE
+                card.className = "glass-panel rounded-2xl p-6 flex flex-col relative overflow-hidden group transition-all duration-500";
+                banner.className = "w-full py-3 px-4 rounded-lg bg-slate-800/80 border border-slate-600 text-center transition-all duration-500";
+                bannerText.innerText = "LEVELS NORMAL";
+                bannerText.className = "text-sm font-bold text-slate-400 tracking-[0.15em] uppercase";
+                
+                let fillColor = "bg-neon-green/40";
+                if(gasLevel > CONFIG.thresholds.gasCritical * 0.7) fillColor = "bg-neon-orange/60";
+                fill.className = `absolute bottom-0 w-full ${fillColor} transition-all duration-[800ms] ease-in-out`;
+            }
+        }
+
+        function updateLightingData(ldrPercent, espLedState) {
+            document.getElementById('val-ldr').innerText = `${Math.round(ldrPercent)}%`;
+            document.getElementById('ldr-bar').style.width = `${ldrPercent}%`;
+            
+            // Sync UI toggle with true hardware state (unless user just clicked it)
+            const toggle = document.getElementById('led-toggle');
+            const icon = document.getElementById('led-icon');
+            
+            if(toggle.checked !== espLedState) toggle.checked = espLedState;
+
+            if(espLedState) {
+                icon.className = "fa-solid fa-lightbulb text-yellow-400 text-glow-blue transition-colors duration-300";
+            } else {
+                icon.className = "fa-solid fa-lightbulb text-slate-600 transition-colors duration-300";
+            }
+        }
+
+        function logRFIDEvent(uid, accessStatus) {
+            const emptyState = document.getElementById('rfid-empty-state');
+            if(emptyState) emptyState.remove();
+
+            const tbody = document.getElementById('rfid-table-body');
+            const tr = document.createElement('tr');
+            tr.className = "border-b border-slate-700/50 hover:bg-slate-800/80 transition-colors group";
+            
+            const badgeHtml = accessStatus === 'GRANTED' 
+                ? `<span class="px-3 py-1 rounded bg-neon-green/10 text-neon-green text-[10px] font-bold uppercase tracking-wider border border-neon-green/30 shadow-[0_0_10px_rgba(0,255,102,0.1)]">Granted</span>`
+                : `<span class="px-3 py-1 rounded bg-neon-red/10 text-neon-red text-[10px] font-bold uppercase tracking-wider border border-neon-red/30 shadow-[0_0_10px_rgba(255,0,60,0.1)]">Denied</span>`;
+
+            tr.innerHTML = `
+                <td class="py-4 px-5 text-slate-300 font-mono text-xs group-hover:text-white transition-colors">${formatFullDateTime(new Date())}</td>
+                <td class="py-4 px-5 font-mono font-bold text-neon-blue group-hover:text-glow-blue transition-colors">${uid}</td>
+                <td class="py-4 px-5">${badgeHtml}</td>
+            `;
+            
+            tbody.insertBefore(tr, tbody.firstChild);
+            
+            // Retain only last 6 logs for UI cleanliness
+            if(tbody.children.length > 6) {
+                tbody.removeChild(tbody.lastChild);
+            }
+        }
+
+        // --- PREMIUM FEATURES: Audio Alerts ---
+        let lastAudioAlertTime = 0;
+        function triggerAudioAlert(type) {
+            const now = Date.now();
+            if (now - lastAudioAlertTime < 10000) return; // Cooldown 10s
+            lastAudioAlertTime = now;
+            
+            if ('speechSynthesis' in window) {
+                const msg = new SpeechSynthesisUtterance();
+                if(type === 'gas') msg.text = "Warning. Critical Gas Levels Detected.";
+                if(type === 'motion') msg.text = "Alert. Intrusion detected.";
+                msg.rate = 1.0;
+                msg.pitch = 0.8;
+                msg.volume = 1.0;
+                window.speechSynthesis.speak(msg);
+            }
+        }
+
+        // --- USER INTERACTIONS (Sending Commands to ESP32) ---
+        function setupControls() {
+            // LED Toggle
+            document.getElementById('led-toggle').addEventListener('change', (e) => {
+                const wantsOn = e.target.checked;
+                state.system.ledActive = wantsOn;
+                console.log(`[TX] Sending command to ESP32: SET_LED=${wantsOn}`);
+                updateLightingData(parseFloat(document.getElementById('val-ldr').innerText) || 50, wantsOn);
+            });
+
+            // Buzzer Button
+            document.getElementById('buzzer-btn').addEventListener('click', () => {
+                state.system.buzzerActive = !state.system.buzzerActive;
+                const btn = document.getElementById('buzzer-btn');
+                const text = document.getElementById('buzzer-text');
+                const icon = btn.querySelector('i');
+                
+                if(state.system.buzzerActive) {
+                    btn.className = "w-full py-4 px-4 rounded-xl bg-neon-red/10 hover:bg-neon-red/20 border border-neon-red text-neon-red font-bold tracking-widest uppercase transition-all duration-200 shadow-[0_0_20px_rgba(255,0,60,0.2)] active:scale-95 flex justify-center items-center gap-3 group";
+                    text.innerText = "Silence Buzzer";
+                    icon.className = "fa-solid fa-bell-slash text-neon-red";
+                } else {
+                    btn.className = "w-full py-4 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-bold tracking-widest uppercase transition-all duration-200 shadow-lg active:scale-95 flex justify-center items-center gap-3 group";
+                    text.innerText = "Trigger Buzzer";
+                    icon.className = "fa-solid fa-bell text-slate-400 group-hover:text-white transition-colors";
+                }
+            });
+
+            // Fullscreen Toggle
+            document.getElementById('fullscreen-btn').addEventListener('click', () => {
+                if (!document.fullscreenElement) {
+                    document.documentElement.requestFullscreen().catch(err => console.log(`Error attempting to enable full-screen mode: ${err.message} (${err.name})`));
+                } else {
+                    if (document.exitFullscreen) {
+                        document.exitFullscreen();
+                    }
+                }
+            });
+
+            // Export to CSV
+            document.getElementById('export-btn').addEventListener('click', () => {
+                let csvContent = "data:text/csv;charset=utf-8,Time,Temperature(C)\n";
+                for(let i=0; i<state.climate.tempHistory.length; i++) {
+                    csvContent += `${state.climate.timeHistory[i]},${state.climate.tempHistory[i].toFixed(1)}\n`;
+                }
+                const encodedUri = encodeURI(csvContent);
+                const link = document.createElement("a");
+                link.setAttribute("href", encodedUri);
+                link.setAttribute("download", `telemetry_export_${Date.now()}.csv`);
+                document.body.appendChild(link);
+                link.click();
+                link.remove();
+            });
+        }
+
+        // --- UTILS ---
+        function formatTimeOnly(d) {
+            return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}:${String(d.getSeconds()).padStart(2,'0')}`;
+        }
+        function formatFullDateTime(d) {
+            return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')} ${formatTimeOnly(d)}`;
+        }
+
+        // --- MOCK DATA GENERATOR (Simulating ESP32 WebSocket Feed) ---
+        function startMockDataStream() {
+            // Real Browser APIs Integration
+            let currentBattery = null;
+            let currentLatency = null;
+            let realTemp = 23.5;
+            let realHum = 45;
+            let deviceMotionActive = false;
+
+            // 1. Battery API
+            if ('getBattery' in navigator) {
+                navigator.getBattery().then(battery => {
+                    currentBattery = battery.level;
+                    battery.addEventListener('levelchange', () => currentBattery = battery.level);
+                });
+            }
+
+            // 2. Network Information API (Latency)
+            if ('connection' in navigator) {
+                currentLatency = navigator.connection.rtt || 50;
+                navigator.connection.addEventListener('change', () => currentLatency = navigator.connection.rtt);
+            }
+
+            // 3. Geolocation + Open-Meteo for Real Climate Data
+            if ('geolocation' in navigator) {
+                navigator.geolocation.getCurrentPosition(async (pos) => {
+                    const lat = pos.coords.latitude;
+                    const lon = pos.coords.longitude;
+                    try {
+                        const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true&hourly=relative_humidity_2m`);
+                        const data = await res.json();
+                        if(data.current_weather) {
+                            realTemp = data.current_weather.temperature;
+                            if(data.hourly && data.hourly.relative_humidity_2m) {
+                                realHum = data.hourly.relative_humidity_2m[0];
+                            }
+                        }
+                    } catch(e) { console.log("Weather API fetch failed", e); }
+                }, (err) => console.log("Geolocation denied.", err));
+            }
+
+            // 4. Device Motion for PIR Mock
+            window.addEventListener('devicemotion', (event) => {
+                const acc = event.acceleration;
+                if(acc) {
+                    const movement = Math.abs(acc.x || 0) + Math.abs(acc.y || 0) + Math.abs(acc.z || 0);
+                    if(movement > 5) { // Sensitivity threshold
+                        deviceMotionActive = true;
+                        setTimeout(() => deviceMotionActive = false, 3000); // Reset after 3s
+                    }
+                }
+            });
+
+            // System tick (1Hz)
+            setInterval(() => {
+                state.system.uptimeSecs++;
+                updateSystemHealth(state.system.uptimeSecs, currentLatency, currentBattery);
+            }, 1000);
+
+            // Sensors (Climate & Light) (Every 3s)
+            setInterval(() => {
+                // Add slight jitter to real data for "liveliness"
+                const temp = realTemp + (Math.random() * 0.4 - 0.2);
+                const hum = realHum + (Math.random() * 1 - 0.5);
+                updateClimateData(temp, hum);
+
+                const ldr = 60 + Math.sin(Date.now()/20000) * 30 + Math.random() * 5;
+                updateLightingData(ldr, state.system.ledActive);
+            }, 3000);
+
+            // Fast/Critical Sensors (Security & Gas) (Every 1.2s)
+            setInterval(() => {
+                const hasMotion = deviceMotionActive || (Math.random() > 0.98); // Real motion + rare random motion
+                const dist = hasMotion ? (15 + Math.random() * 20) : (120 + Math.random() * 80);
+                
+                // If this is a new motion event, trigger alert
+                const pirStatus = document.getElementById('pir-status').innerText;
+                if(hasMotion && pirStatus === "SECURE") triggerAudioAlert('motion');
+                
+                updateSecurityData(hasMotion, dist);
+
+                let gas = 250 + Math.sin(Date.now()/5000) * 50 + Math.random() * 20;
+                if(Math.random() > 0.98) {
+                    gas = 1050 + Math.random() * 150; // Random critical spike
+                    triggerAudioAlert('gas');
+                }
+                updateHazardData(gas);
+            }, 1200);
+
+            // Sporadic Events (RFID Scans)
+            setInterval(() => {
+                if(Math.random() > 0.6) {
+                    const mockCards = [
+                        {uid: "04:A2:74:9A", status: "GRANTED"},
+                        {uid: "F1:3B:C9:22", status: "DENIED"},
+                        {uid: "88:E5:10:AA", status: "GRANTED"}
+                    ];
+                    const scan = mockCards[Math.floor(Math.random() * mockCards.length)];
+                    logRFIDEvent(scan.uid, scan.status);
+                }
+            }, 7500);
+            
+            // Init
+            updateSystemHealth(0, 50, 1.0);
+            updateClimateData(23.5, 45);
+            updateSecurityData(false, 150);
+            updateHazardData(240);
+            updateLightingData(75, false);
+        }
+
+        // Boot Application
+        document.addEventListener('DOMContentLoaded', initializeDashboard);
+    </script>
+</body>
+</html>
